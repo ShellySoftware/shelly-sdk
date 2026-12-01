@@ -9,20 +9,19 @@
 		"url": "git+https://github.com/ShellySoftware/shelly-sdk.git"
 	},
 	"homepage": "https://github.com/ShellySoftware/shelly-sdk#readme",
-	"main": "./index.js",
-	"types": "./index.d.ts",
+	"main": "./typescript/index.js",
+	"types": "./typescript/index.d.ts",
 	"exports": {
 		".": {
-			"types": "./index.d.ts",
-			"default": "./index.js"
+			"types": "./typescript/index.d.ts",
+			"default": "./typescript/index.js"
 		},
-		"./ui": "./ui.js",
-		"./react": "./react.js",
-		"./vue": "./vue.js"
+		"./ui": "./typescript/ui.js",
+		"./react": "./typescript/react.js",
+		"./vue": "./typescript/vue.js"
 	},
 	"files": [
-		"*.js",
-		"*.d.ts",
+		"typescript",
 		"README.md",
 		"LICENSE"
 	]
