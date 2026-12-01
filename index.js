@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomBytes, scrypt, timingSafeEqual } from "node:crypto";
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, watch as watchFolder } from "node:fs";
 import { request as httpRequest } from "node:http";
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join, posix } from "node:path";
@@ -9,6 +9,7 @@ import { promisify } from "node:util";
 export { jobs, notifications } from "./jobs.js";
 
 const VOLUMES_ROOT = "/shelly/volumes";
+const WATCH_SETTLE_MS = 300;
 const SETTINGS_FILE = "/shelly/settings.json";
 const DATA_ROOT = process.env.SHELLY_DATA ?? "/shelly/data";
 const APP_ROOT = "/app";
@@ -109,6 +110,14 @@ const route = method => (path, handler) => {
 	routes.push({ method, path, handler });
 }
 
+export const sockets = [];
+
+const socketRoute = (path, handler) => {
+	if (typeof path !== "string" || !path.startsWith("/")) throw new TypeError("http.socket: the path must start with /");
+	if (typeof handler !== "function") throw new TypeError("http.socket: the handler must be a function");
+	sockets.push({ path, handler });
+}
+
 export const FILE_ANSWER = Symbol.for("shelly.file");
 export const CUSTOM_ANSWER = Symbol.for("shelly.answer");
 
@@ -134,6 +143,7 @@ export const http = {
 	post: route("POST"),
 	put: route("PUT"),
 	delete: route("DELETE"),
+	socket: socketRoute,
 	error: (status, text) => new HttpError(status, text),
 	respond,
 	file: (volume, path) => {
@@ -203,6 +213,44 @@ const openVolume = name => {
 				if (error.code === "ENOENT") return null;
 				throw error;
 			});
+		},
+		watch(path, handler) {
+			if (typeof handler !== "function") throw new TypeError("volume.watch: the handler must be a function");
+			const base = posix.normalize(`/${path ?? ""}`);
+			const pending = new Map();
+			let timer = null;
+			const flush = async () => {
+				timer = null;
+				const batch = [...pending];
+				pending.clear();
+				for (const [changed, type] of batch) {
+					const entry = await entryOf(root, changed).catch(() => null);
+					try {
+						await handler({ kind: entry ? (type === "rename" ? "added" : "changed") : "removed", path: changed, entry });
+					} catch (error) {
+						log.error(`volume.watch("${base}") handler failed — ${error instanceof Error ? error.stack ?? error.message : String(error)}`);
+					}
+				}
+			}
+			let watcher;
+			try {
+				watcher = watchFolder(insideVolume(root, base), { recursive: true }, (type, file) => {
+					if (!file) return;
+					const changed = posix.join(base, String(file).replaceAll("\\", "/"));
+					if (changed.split("/").some(part => part.startsWith("."))) return;
+					pending.set(changed, pending.get(changed) === "rename" ? "rename" : type);
+					clearTimeout(timer);
+					timer = setTimeout(() => void flush(), WATCH_SETTLE_MS);
+				});
+			} catch (error) {
+				if (error?.code === "ENOENT" || error?.code === "ENOTDIR") throw new HttpError(404, `volume.watch: no folder ${base}`);
+				throw error;
+			}
+			watcher.on("error", error => log.error(`volume.watch("${base}") stopped — ${error.message}`));
+			return () => {
+				clearTimeout(timer);
+				watcher.close();
+			}
 		}
 	}
 }

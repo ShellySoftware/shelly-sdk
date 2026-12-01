@@ -108,6 +108,72 @@ export const app = {
 	}
 }
 
+const SOCKET_RETRY_MS = 1000;
+const SOCKET_RETRY_LIMIT_MS = 30_000;
+const SOCKET_QUEUE = 100;
+
+export const socket = path => {
+	const handlers = new Map();
+	const queue = [];
+	const state = { connection: null, timer: null, delay: SOCKET_RETRY_MS, isClosed: false }
+	const address = () => {
+		const url = at(`api/${String(path).replace(/^\/+/, "")}`);
+		url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+		return url;
+	}
+	const emit = (event, data) => handlers.get(event)?.forEach(handler => handler(data));
+	const open = () => {
+		const connection = new WebSocket(address());
+		state.connection = connection;
+		connection.onopen = () => {
+			state.delay = SOCKET_RETRY_MS;
+			queue.splice(0).forEach(message => connection.send(message));
+			emit("open", null);
+		}
+		connection.onmessage = event => {
+			let message;
+			try {
+				message = JSON.parse(event.data);
+			} catch {
+				return emit("message", event.data);
+			}
+			if (typeof message?.event === "string") emit(message.event, message.data ?? null);
+			else emit("message", message);
+		}
+		connection.onclose = () => {
+			if (state.connection !== connection) return;
+			state.connection = null;
+			emit("close", null);
+			if (state.isClosed) return;
+			state.timer = setTimeout(open, state.delay);
+			state.delay = Math.min(state.delay * 2, SOCKET_RETRY_LIMIT_MS);
+		}
+	}
+	open();
+	return {
+		get isOpen() {
+			return state.connection?.readyState === WebSocket.OPEN;
+		},
+		send(event, data) {
+			const message = JSON.stringify({ event, data: data === undefined ? null : data });
+			if (state.connection?.readyState === WebSocket.OPEN) state.connection.send(message);
+			else if (!state.isClosed && queue.length < SOCKET_QUEUE) queue.push(message);
+		},
+		on(event, handler) {
+			const list = handlers.get(event) ?? new Set();
+			list.add(handler);
+			handlers.set(event, list);
+			return () => list.delete(handler);
+		},
+		close() {
+			state.isClosed = true;
+			clearTimeout(state.timer);
+			queue.length = 0;
+			state.connection?.close();
+		}
+	}
+}
+
 const LIVE_RETRY_MS = 1000;
 const LIVE_RETRY_LIMIT_MS = 30_000;
 const liveHandlers = new Map();

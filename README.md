@@ -72,12 +72,13 @@ A page in `ui/` (plain HTML, React or Vue) talks to these routes with `fetch("ap
 | `database` | The project's own SQLite: `all`, `get`, `run`, `transaction`, `migrate` | — |
 | `store` | A small key-value store for flags and counters | — |
 | `password` | Hash and check passwords | — |
-| `storage.volume` | List, read, write, move and remove files on a ZFS volume | `allow.volume(name)` |
+| `storage.volume` | List, read, write, move, remove and watch files on a ZFS volume | `allow.volume(name)` |
 | `storage.remote` | The same for an S3-compatible bucket connected to the server | `allow.remote(name)` |
 | `jobs` | Run code `every("1h")` or on a `cron` schedule | `allow.jobs()` |
 | `notifications` | Send a notification to the Shelly app | `allow.notifications()` |
 | `devices` | Play, pause and seek on a TV, Chromecast or speaker | `allow.device(name)` |
 | `live` | `live.send(channel, data)` pushes fresh data to the open project pages; pages get it with `live.on` or `useLive` | — |
+| `http.socket` | A WebSocket on a project path for two-way talk; pages connect with `socket()` from `@shelly/sdk/ui` | — |
 | `server` | React to disk and pool events | — |
 | `log` | Lines in the project's log | — |
 | `@shelly/sdk/react`, `@shelly/sdk/vue`, `@shelly/sdk/ui` | Helpers for project pages | — |

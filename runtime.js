@@ -1,12 +1,13 @@
 import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import { createServer } from "node:http";
+import { acceptKey, openSocket } from "./socket.js";
 import { extname } from "node:path";
 import { register } from "node:module";
 
 register("./resolve-hook.js", import.meta.url);
 
-const { CUSTOM_ANSWER, FILE_ANSWER, http, listeners, liveClients, liveLast, log, routes } = await import("./index.js");
+const { CUSTOM_ANSWER, FILE_ANSWER, http, listeners, liveClients, liveLast, log, routes, sockets } = await import("./index.js");
 const { registered, runJob, setJobEnabled, startJobs } = await import("./jobs.js");
 
 const FILE_TYPES = {
@@ -135,7 +136,11 @@ const deliver = async (request, response, name) => {
 }
 const MANUAL_RUN_WAIT_MS = 50_000;
 const LIVE_PING_MS = 20_000;
-const LIVE_CLIENTS = 500;
+const limitOf = (value, fallback) => {
+	const number = Number(value);
+	return Number.isInteger(number) && number >= 1 && number <= 10_000 ? number : fallback;
+}
+const LIVE_CLIENTS = limitOf(process.env.SHELLY_LIVE_PAGES, 500);
 
 const openLive = (request, response) => {
 	if (liveClients.size >= LIVE_CLIENTS) return send(response, 503, { code: "too-many-pages" });
@@ -207,6 +212,35 @@ const server = createServer(async (request, response) => {
 	}
 });
 
+const SOCKETS_LIMIT = limitOf(process.env.SHELLY_SOCKETS, 1000);
+let openSockets = 0;
+
+const refuse = (connection, status, text) => connection.end(`HTTP/1.1 ${status} ${text}\r\nconnection: close\r\ncontent-length: 0\r\n\r\n`);
+
+server.on("upgrade", (request, connection, head) => {
+	connection.on("error", () => connection.destroy());
+	const url = new URL(request.url ?? "/", "http://project");
+	const found = sockets.flatMap(item => {
+		const params = matchPath(item.path, url.pathname);
+		return params ? [{ ...item, params }] : [];
+	})[0];
+	const key = request.headers["sec-websocket-key"];
+	if (!found) return refuse(connection, 404, "Not Found");
+	if (String(request.headers.upgrade ?? "").toLowerCase() !== "websocket" || typeof key !== "string" || request.headers["sec-websocket-version"] !== "13") return refuse(connection, 400, "Bad Request");
+	if (openSockets >= SOCKETS_LIMIT) return refuse(connection, 503, "Service Unavailable");
+	connection.write(`HTTP/1.1 101 Switching Protocols\r\nupgrade: websocket\r\nconnection: Upgrade\r\nsec-websocket-accept: ${acceptKey(key)}\r\n\r\n`);
+	openSockets++;
+	const socket = openSocket(connection, head, {
+		route: found.path,
+		path: url.pathname,
+		params: found.params,
+		query: Object.fromEntries(url.searchParams),
+		ip: typeof request.headers["x-shelly-ip"] === "string" ? request.headers["x-shelly-ip"] : null,
+		isOwner: request.headers["x-shelly-owner"] === "1"
+	}, found.handler, log);
+	socket.onClose(() => openSockets--);
+});
+
 try {
 	await import(ENTRY);
 } catch (error) {
@@ -215,7 +249,7 @@ try {
 }
 
 server.listen(PORT, () => {
-	log.info(`listening, ${routes.length} routes`);
+	log.info(`listening, ${routes.length} routes${sockets.length > 0 ? `, ${sockets.length} sockets` : ""}`);
 	startJobs(process.env.SHELLY_JOBS_ALLOWED === "1", new Set((process.env.SHELLY_DISABLED_JOBS ?? "").split(",").filter(Boolean)));
 });
 

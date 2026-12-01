@@ -56,8 +56,15 @@ export interface FileEntry {
 	changedAt: number;
 }
 
+export interface FileChange {
+	kind: "added" | "changed" | "removed";
+	path: string;
+	entry: FileEntry | null;
+}
+
 export interface Volume {
 	name: string;
+	watch(path: string, handler: (change: FileChange) => unknown): () => void;
 	list(path?: string): Promise<FileEntry[]>;
 	read(path: string): Promise<Uint8Array>;
 	write(path: string, data: Uint8Array | string): Promise<void>;
@@ -109,11 +116,26 @@ export declare class HttpError extends Error {
 
 type Handler = (request: Request) => unknown;
 
+export interface Socket {
+	readonly id: string;
+	readonly path: string;
+	readonly params: Record<string, string>;
+	readonly query: Record<string, string>;
+	readonly ip: string | null;
+	readonly isOwner: boolean;
+	readonly isOpen: boolean;
+	send(event: string, data?: unknown): void;
+	on<Data = unknown>(event: string, handler: (data: Data) => unknown): () => void;
+	onClose(handler: () => unknown): () => void;
+	close(): void;
+}
+
 export declare const http: {
 	get(path: string, handler: Handler): void;
 	post(path: string, handler: Handler): void;
 	put(path: string, handler: Handler): void;
 	delete(path: string, handler: Handler): void;
+	socket(path: string, handler: (socket: Socket) => unknown): void;
 	error(status: number, text?: string): HttpError;
 	file(volume: Volume, path: string): unknown;
 	respond(answer: Answer): unknown;
