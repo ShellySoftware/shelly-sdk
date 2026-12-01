@@ -1,7 +1,7 @@
 {
 	"name": "@shelly/sdk",
 	"version": "1.0.0",
-	"description": "The SDK for Shelly projects: HTTP routes, a SQLite database, background jobs, settings and page helpers.",
+	"description": "The SDK for Shelly projects in TypeScript and Python: HTTP routes, a SQLite database, background jobs, settings and page helpers.",
 	"license": "MIT",
 	"type": "module",
 	"repository": {
