@@ -21,21 +21,24 @@ npm install --save-dev github:ShellySoftware/shelly-sdk
 
 ## A project in two files
 
-`shelly.config.ts` describes the project. The core reads it without starting your code and asks the owner for every permission:
+`shelly.toml` describes the project. The core reads it without starting your code and asks the owner for every permission:
 
-```ts
-import { defineProject, allow, setting } from "@shelly/sdk";
+```toml
+id = "photo-inbox"
+language = "typescript"
+name = { en = "Photo inbox", ru = "Входящие фото" }
 
-export default defineProject({
-	id: "photo-inbox",
-	name: { en: "Photo inbox", ru: "Входящие фото" },
-	permissions: [allow.volume("tank/photos"), allow.jobs(), allow.notifications()],
-	settings: {
-		keepDays: setting.number({ min: 1, max: 365, default: 30 }),
-		folder: setting.choice(["inbox", "camera"])
-	}
-})
+[permissions]
+volumes = ["tank/photos"]
+jobs = true
+notifications = true
+
+[settings]
+keepDays = { type = "number", min = 1, max = 365, default = 30 }
+folder = { type = "choice", options = ["inbox", "camera"] }
 ```
+
+Projects made before `shelly.toml` describe themselves in `shelly.config.ts` with `defineProject`, `allow` and `setting`. The core still reads it, and the app moves it to `shelly.toml` in one click.
 
 `src/main.ts` is the server. It runs on Node.js without a build step, so imports use `.ts` and types are imported with `import type`:
 
@@ -64,19 +67,18 @@ A page in `ui/` (plain HTML, React or Vue) talks to these routes with `fetch("ap
 
 ## What is inside
 
-| Module | What it does | Permission |
+| Module | What it does | Permission in `[permissions]` |
 | --- | --- | --- |
-| `defineProject`, `allow`, `setting` | Describe the project, its permissions and its settings form | — |
 | `settings`, `project` | Read the current settings and the project id, version and address | — |
 | `http` | `get` / `post` / `put` / `delete` routes, errors, files and custom answers | — |
 | `database` | The project's own SQLite: `all`, `get`, `run`, `transaction`, `migrate` | — |
 | `store` | A small key-value store for flags and counters | — |
 | `password` | Hash and check passwords | — |
-| `storage.volume` | List, read, write, move, remove and watch files on a ZFS volume | `allow.volume(name)` |
-| `storage.remote` | The same for an S3-compatible bucket connected to the server | `allow.remote(name)` |
-| `jobs` | Run code `every("1h")` or on a `cron` schedule | `allow.jobs()` |
-| `notifications` | Send a notification to the Shelly app | `allow.notifications()` |
-| `devices` | Play, pause and seek on a TV, Chromecast or speaker | `allow.device(name)` |
+| `storage.volume` | List, read, write, move, remove and watch files on a ZFS volume | `volumes = [name]` |
+| `storage.remote` | The same for an S3-compatible bucket connected to the server | `remotes = [name]` |
+| `jobs` | Run code `every("1h")` or on a `cron` schedule | `jobs = true` |
+| `notifications` | Send a notification to the Shelly app | `notifications = true` |
+| `devices` | Play, pause and seek on a TV, Chromecast or speaker | `devices = [name]` |
 | `live` | `live.send(channel, data)` pushes fresh data to the open project pages; pages get it with `live.on` or `useLive` | — |
 | `http.socket` | A WebSocket on a project path for two-way talk; pages connect with `socket()` from `@shelly/sdk/ui` | — |
 | `server` | React to disk and pool events | — |
