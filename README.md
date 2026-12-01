@@ -77,6 +77,7 @@ A page in `ui/` (plain HTML, React or Vue) talks to these routes with `fetch("ap
 | `jobs` | Run code `every("1h")` or on a `cron` schedule | `allow.jobs()` |
 | `notifications` | Send a notification to the Shelly app | `allow.notifications()` |
 | `devices` | Play, pause and seek on a TV, Chromecast or speaker | `allow.device(name)` |
+| `live` | `live.send(channel, data)` pushes fresh data to the open project pages; pages get it with `live.on` or `useLive` | — |
 | `server` | React to disk and pool events | — |
 | `log` | Lines in the project's log | — |
 | `@shelly/sdk/react`, `@shelly/sdk/vue`, `@shelly/sdk/ui` | Helpers for project pages | — |

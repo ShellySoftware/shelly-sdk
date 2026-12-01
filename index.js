@@ -23,6 +23,28 @@ const readSettings = () => {
 
 export const defineProject = config => config;
 
+const LIVE_CHANNEL = /^[A-Za-z0-9][A-Za-z0-9:._-]{0,63}$/;
+const LIVE_BYTES = 1024 * 1024;
+const LIVE_CHANNELS = 200;
+
+export const liveClients = new Set();
+export const liveLast = new Map();
+
+export const live = {
+	send(channel, data, options = {}) {
+		if (typeof channel !== "string" || !LIVE_CHANNEL.test(channel)) throw new TypeError("live.send: the channel is letters, digits and : . _ -, up to 64 characters");
+		const payload = JSON.stringify({ channel, data: data === undefined ? null : data });
+		if (Buffer.byteLength(payload) > LIVE_BYTES) throw new RangeError("live.send: the data is bigger than 1 MB");
+		const isPublic = options?.isPublic === true;
+		if (!liveLast.has(channel) && liveLast.size >= LIVE_CHANNELS) liveLast.delete(liveLast.keys().next().value);
+		liveLast.delete(channel);
+		liveLast.set(channel, { payload, isPublic });
+		for (const client of liveClients) {
+			if (client.isOwner || isPublic) client.write(payload);
+		}
+	}
+}
+
 const permission = (kind, target = null) => ({ kind, target });
 
 export const allow = {

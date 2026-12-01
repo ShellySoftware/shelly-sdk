@@ -6,7 +6,7 @@ import { register } from "node:module";
 
 register("./resolve-hook.js", import.meta.url);
 
-const { CUSTOM_ANSWER, FILE_ANSWER, http, listeners, log, routes } = await import("./index.js");
+const { CUSTOM_ANSWER, FILE_ANSWER, http, listeners, liveClients, liveLast, log, routes } = await import("./index.js");
 const { registered, runJob, setJobEnabled, startJobs } = await import("./jobs.js");
 
 const FILE_TYPES = {
@@ -134,9 +134,32 @@ const deliver = async (request, response, name) => {
 	send(response, 200, { handled: handlers.length });
 }
 const MANUAL_RUN_WAIT_MS = 50_000;
+const LIVE_PING_MS = 20_000;
+const LIVE_CLIENTS = 500;
+
+const openLive = (request, response) => {
+	if (liveClients.size >= LIVE_CLIENTS) return send(response, 503, { code: "too-many-pages" });
+	const isOwner = request.headers["x-shelly-owner"] === "1";
+	response.writeHead(200, { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-store", "x-accel-buffering": "no" });
+	response.write("retry: 3000\n\n");
+	const client = { isOwner, write: payload => response.write(`data: ${payload}\n\n`) }
+	for (const { payload, isPublic } of liveLast.values()) {
+		if (isOwner || isPublic) client.write(payload);
+	}
+	liveClients.add(client);
+	const ping = setInterval(() => response.write(": ping\n\n"), LIVE_PING_MS);
+	const close = () => {
+		clearInterval(ping);
+		liveClients.delete(client);
+	}
+	request.on("close", close);
+	response.on("error", close);
+}
 
 const internal = async (request, response, url) => {
-	if (request.headers["x-shelly-internal"] !== "1" || request.method !== "POST") return send(response, 404, { code: "not-found" });
+	if (request.headers["x-shelly-internal"] !== "1") return send(response, 404, { code: "not-found" });
+	if (request.method === "GET" && url.pathname === "/__shelly/live") return openLive(request, response);
+	if (request.method !== "POST") return send(response, 404, { code: "not-found" });
 	const event = EVENT_PATH.exec(url.pathname);
 	if (event) return deliver(request, response, event[1]);
 	const match = JOB_PATH.exec(url.pathname);

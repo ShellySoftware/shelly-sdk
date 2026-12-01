@@ -108,9 +108,59 @@ export const app = {
 	}
 }
 
+const LIVE_RETRY_MS = 1000;
+const LIVE_RETRY_LIMIT_MS = 30_000;
+const liveHandlers = new Map();
+const liveLast = new Map();
+const liveState = { source: null, timer: null, delay: LIVE_RETRY_MS }
+
+const openLive = () => {
+	const source = new EventSource(at("__shelly/live"));
+	liveState.source = source;
+	source.onopen = () => {
+		liveState.delay = LIVE_RETRY_MS;
+	}
+	source.onmessage = event => {
+		let message;
+		try {
+			message = JSON.parse(event.data);
+		} catch {
+			return;
+		}
+		if (typeof message?.channel !== "string") return;
+		liveLast.set(message.channel, message.data);
+		liveHandlers.get(message.channel)?.forEach(handler => handler(message.data));
+	}
+	source.onerror = () => {
+		if (source.readyState !== EventSource.CLOSED || liveState.source !== source) return;
+		liveState.source = null;
+		liveState.timer = setTimeout(() => {
+			liveState.timer = null;
+			if (liveHandlers.size > 0) openLive();
+		}, liveState.delay);
+		liveState.delay = Math.min(liveState.delay * 2, LIVE_RETRY_LIMIT_MS);
+	}
+}
+
+const closeLive = () => {
+	liveState.source?.close();
+	liveState.source = null;
+	clearTimeout(liveState.timer);
+	liveState.timer = null;
+	liveState.delay = LIVE_RETRY_MS;
+}
+
 export const live = {
-	on() {
-		console.warn("live.on is not available yet");
-		return () => undefined;
+	on(channel, handler) {
+		const handlers = liveHandlers.get(channel) ?? new Set();
+		handlers.add(handler);
+		liveHandlers.set(channel, handlers);
+		if (liveLast.has(channel)) queueMicrotask(() => handlers.has(handler) && handler(liveLast.get(channel)));
+		if (!liveState.source && !liveState.timer) openLive();
+		return () => {
+			handlers.delete(handler);
+			if (handlers.size === 0) liveHandlers.delete(channel);
+			if (liveHandlers.size === 0) closeLive();
+		}
 	}
 }

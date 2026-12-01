@@ -11,15 +11,15 @@ export type Setting =
 	| { kind: "toggle" }
 	| { kind: "choice"; options: string[] }
 	| { kind: "folders" }
-	| { kind: "secret" };
+	| { kind: "secret" }
 
 export interface ProjectConfig {
 	id: string;
-	name?: string | { en: string; ru: string };
-	description?: string | { en: string; ru: string };
+	name?: string | { en: string; ru: string }
+	description?: string | { en: string; ru: string }
 	permissions?: Permission[];
 	settings?: Record<string, Setting>;
-	ui?: { framework?: "react" | "vue"; build?: string; output?: string };
+	ui?: { framework?: "react" | "vue"; build?: string; output?: string }
 }
 
 export declare function defineProject(config: ProjectConfig): ProjectConfig;
@@ -33,7 +33,7 @@ export declare const allow: {
 	jobs(): Permission;
 	notifications(): Permission;
 	network(host: string): Permission;
-};
+}
 
 export declare const setting: {
 	volume(): Setting;
@@ -42,7 +42,7 @@ export declare const setting: {
 	choice(options: string[]): Setting;
 	folders(): Setting;
 	secret(): Setting;
-};
+}
 
 export declare const settings: Readonly<Record<string, any>>;
 
@@ -79,7 +79,7 @@ export interface Bucket {
 export declare const storage: {
 	volume(name: string): Volume;
 	remote(name: string): Bucket;
-};
+}
 
 export interface Request {
 	method: string;
@@ -94,7 +94,7 @@ export interface Request {
 	isOwner: boolean;
 }
 
-export type Cookie = string | null | { value: string | null; maxAge?: number };
+export type Cookie = string | null | { value: string | null; maxAge?: number }
 
 export interface Answer {
 	status?: number;
@@ -117,7 +117,7 @@ export declare const http: {
 	error(status: number, text?: string): HttpError;
 	file(volume: Volume, path: string): unknown;
 	respond(answer: Answer): unknown;
-};
+}
 
 export declare const database: {
 	all<Row = Record<string, unknown>>(sql: string, ...values: unknown[]): Promise<Row[]>;
@@ -125,23 +125,23 @@ export declare const database: {
 	run(sql: string, ...values: unknown[]): Promise<{ changes: number; lastId: number }>;
 	transaction<Result>(run: () => Promise<Result>): Promise<Result>;
 	migrate(folder: string): Promise<void>;
-};
+}
 
 export declare const store: {
 	get<Value = unknown>(key: string): Promise<Value | null>;
 	set(key: string, value: unknown): Promise<void>;
 	remove(key: string): Promise<void>;
-};
+}
 
 export declare const password: {
 	hash(text: string): Promise<string>;
 	check(text: string, hash: string): Promise<boolean>;
-};
+}
 
 export declare const jobs: {
 	every(name: string, interval: string, handler: () => unknown): void;
 	cron(name: string, expression: string, handler: () => unknown): void;
-};
+}
 
 export interface DiskEvent {
 	type: "pool" | "disk" | "replaced";
@@ -153,17 +153,25 @@ export interface DiskEvent {
 
 export declare const server: {
 	on(name: "disk", handler: (event: DiskEvent) => unknown): void;
-};
+}
+
+export interface LiveOptions {
+	isPublic?: boolean;
+}
+
+export declare const live: {
+	send(channel: string, data: unknown, options?: LiveOptions): void;
+}
 
 export declare const notifications: {
 	send(text: string): Promise<void>;
-};
+}
 
 export declare const log: {
 	info(text: string): void;
 	warn(text: string): void;
 	error(text: string): void;
-};
+}
 
 export interface DevicePlayback {
 	state: "playing" | "paused" | "buffering" | "stopped" | "idle";
@@ -173,7 +181,7 @@ export interface DevicePlayback {
 	volume: number | null;
 }
 
-export type DeviceSource = string | { url: string; title?: string } | { volume: Volume | string; path: string; title?: string };
+export type DeviceSource = string | { url: string; title?: string } | { volume: Volume | string; path: string; title?: string }
 
 export interface Device {
 	readonly name: string;
@@ -188,4 +196,4 @@ export interface Device {
 
 export declare const devices: {
 	get(name: string): Device;
-};
+}
