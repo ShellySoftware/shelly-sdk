@@ -1,0 +1,29 @@
+{
+	"name": "@shelly/sdk",
+	"version": "1.0.0",
+	"description": "The SDK for Shelly projects: HTTP routes, a SQLite database, background jobs, settings and page helpers.",
+	"license": "MIT",
+	"type": "module",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/ShellySoftware/shelly-sdk.git"
+	},
+	"homepage": "https://github.com/ShellySoftware/shelly-sdk#readme",
+	"main": "./index.js",
+	"types": "./index.d.ts",
+	"exports": {
+		".": {
+			"types": "./index.d.ts",
+			"default": "./index.js"
+		},
+		"./ui": "./ui.js",
+		"./react": "./react.js",
+		"./vue": "./vue.js"
+	},
+	"files": [
+		"*.js",
+		"*.d.ts",
+		"README.md",
+		"LICENSE"
+	]
+}

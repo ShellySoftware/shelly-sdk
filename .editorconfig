@@ -1,0 +1,7 @@
+root = true
+
+[*]
+insert_final_newline = false
+
+[{package.json,package-lock.json,Cargo.lock}]
+insert_final_newline = true
