@@ -179,23 +179,36 @@ const LIVE_RETRY_LIMIT_MS = 30_000;
 const liveHandlers = new Map();
 const liveLast = new Map();
 const liveState = { source: null, timer: null, delay: LIVE_RETRY_MS }
+const IS_APP_FRAME = parent !== window && (location.protocol === "shelly-app:" || location.hostname === "shelly-app.localhost");
+
+const deliverLive = message => {
+	if (typeof message?.channel !== "string") return;
+	liveLast.set(message.channel, message.data);
+	liveHandlers.get(message.channel)?.forEach(handler => handler(message.data));
+}
+
+addEventListener("message", event => {
+	if (event.source !== parent || event.data?.type !== "shelly:live" || !liveState.source) return;
+	deliverLive(event.data);
+});
 
 const openLive = () => {
+	if (IS_APP_FRAME) {
+		liveState.source = { close: () => parent.postMessage({ type: "shelly:live-stop" }, "*") }
+		parent.postMessage({ type: "shelly:live-start" }, "*");
+		return;
+	}
 	const source = new EventSource(at("__shelly/live"));
 	liveState.source = source;
 	source.onopen = () => {
 		liveState.delay = LIVE_RETRY_MS;
 	}
 	source.onmessage = event => {
-		let message;
 		try {
-			message = JSON.parse(event.data);
+			deliverLive(JSON.parse(event.data));
 		} catch {
 			return;
 		}
-		if (typeof message?.channel !== "string") return;
-		liveLast.set(message.channel, message.data);
-		liveHandlers.get(message.channel)?.forEach(handler => handler(message.data));
 	}
 	source.onerror = () => {
 		if (source.readyState !== EventSource.CLOSED || liveState.source !== source) return;
